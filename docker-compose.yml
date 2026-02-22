@@ -1,0 +1,52 @@
+version: "3.9"
+
+services:
+
+  postgres:
+    image: postgres:15
+    container_name: lr2-postgres
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_USER: postgres
+      POSTGRES_DB: testdb
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      retries: 5
+    networks:
+      - lr2-network
+
+  init:
+    image: alpine:latest
+    container_name: lr2-init
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: sh -c "echo Init complete"
+    networks:
+      - lr2-network
+
+  app:
+    build: .
+    container_name: lr2-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATA_PATH: ${DATA_PATH}
+    volumes:
+      - appdata:/data
+    ports:
+      - "${APP_PORT}:8000"
+    networks:
+      - lr2-network
+
+volumes:
+  pgdata:
+  appdata:
+
+networks:
+  lr2-network:
+    driver: bridge
